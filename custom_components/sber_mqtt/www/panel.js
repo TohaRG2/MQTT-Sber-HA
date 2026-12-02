@@ -749,10 +749,14 @@ async function loadTriggerChips(){
   const eid=wData.entity_id;if(!eid)return;
   try{
     const r1=await api('/api/sber_mqtt/ha_entities/automation_triggers?entity_id='+encodeURIComponent(eid));
-    if(r1.automation_id){
-      const r2=await api('/api/config/automation/config/'+r1.automation_id);
-      const ids=(r2.triggers||[]).map(t=>t.id).filter(Boolean);
-      c.innerHTML=ids.map(t=>{
+    let ids=(r1.trigger_ids||[]).filter(Boolean);
+    if(!ids.length && r1.automation_id){
+      try{
+        const r2=await api('/api/config/automation/config/'+r1.automation_id);
+        ids=(r2.triggers||[]).map(t=>t.id).filter(Boolean);
+      }catch(e){}
+    }
+    c.innerHTML=ids.map(t=>{
         const used=devices.some(d=>d.attributes&&d.attributes.entity_id===eid&&d.attributes.trigger_id===t);
         const bg=used?'var(--primary-lt)':'var(--bg)';
         const clr=used?'var(--primary-dk)':'var(--muted)';
