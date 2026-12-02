@@ -4,6 +4,7 @@ from __future__ import annotations
 import logging
 
 from aiohttp import web
+from homeassistant.components.automation import DATA_COMPONENT
 from homeassistant.components.http import HomeAssistantView
 from homeassistant.core import HomeAssistant
 
@@ -594,7 +595,13 @@ class SberHAEntitiesWaterSensorView(HomeAssistantView):
 # ── GET /api/sber_mqtt/ha_entities/automation_triggers ─────────────────
 
 class SberHAAutomationTriggersView(HomeAssistantView):
-    """Список trigger_id автоматизации."""
+    """Список trigger_id автоматизации.
+
+    Триггеры читаются серверно из raw_config сущности автоматизации
+    (automation.raw_config), поэтому панели не нужен админский доступ
+    к /api/config/automation/config/<id> — достаточно прав обычного
+    пользователя HA.
+    """
 
     url  = "/api/sber_mqtt/ha_entities/automation_triggers"
     name = "api:sber_mqtt:ha_automation_triggers"
@@ -610,10 +617,19 @@ class SberHAAutomationTriggersView(HomeAssistantView):
         raw = []
         if entity_id:
             state = hass.states.get(entity_id)
-            if state:
-                # Отдаём automation id для запроса конфига через REST API
-                auto_id = state.attributes.get("id", "")
-                return web.json_response({"trigger_ids": [], "automation_id": auto_id})
+            auto_id = state.attributes.get("id", "") if state else ""
+
+            component = hass.data.get(DATA_COMPONENT)
+            automation_entity = component.get_entity(entity_id) if component else None
+            config = getattr(automation_entity, "raw_config", None) or {}
+            triggers = config.get("triggers") or config.get("trigger") or []
+            ids = [
+                t.get("id") or t.get("alias")
+                for t in triggers
+                if isinstance(t, dict) and (t.get("id") or t.get("alias"))
+            ]
+
+            return web.json_response({"trigger_ids": ids, "automation_id": auto_id})
 
 
 # ── GET /api/sber_mqtt/ha_entities/event_buttons ───────────────────────
