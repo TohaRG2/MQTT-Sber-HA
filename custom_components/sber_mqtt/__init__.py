@@ -120,6 +120,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
     # 6. Store in hass.data
     hass.data[DOMAIN][entry.entry_id] = {
+        "entry_id": entry.entry_id,
         "device_registry": device_registry,
         "mqtt_client": mqtt_client,
         "serializer": serializer,
@@ -205,7 +206,16 @@ async def _async_on_reconnect(
 
 
 async def _async_options_updated(hass: HomeAssistant, entry: ConfigEntry) -> None:
-    """Перезагружает интеграцию после изменения учётных данных в OptionsFlow."""
+    """Перезагружает интеграцию после изменения учётных данных в OptionsFlow.
+
+    Исключение — user_id (пользователь HA, от имени которого фиксируются
+    команды): он применяется к command_handler сразу в API-обработчике,
+    поэтому перезагрузка (с переподключением MQTT) не требуется.
+    """
+    entry_data = hass.data.get(DOMAIN, {}).get(entry.entry_id) or {}
+    if entry_data.pop("_skip_reload_once", False):
+        _LOGGER.info("Sber MQTT: обновлён только user_id — перезагрузка не требуется")
+        return
     _LOGGER.info("Учётные данные Sber MQTT обновлены — перезагружаем интеграцию")
     await hass.config_entries.async_reload(entry.entry_id)
 

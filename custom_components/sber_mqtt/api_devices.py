@@ -612,6 +612,17 @@ class SberSettingsView(HomeAssistantView):
         data["config"]["user_id"] = user_id
         if handler := data.get("command_handler"):
             handler.set_user_id(user_id)
+        if entry_id := data.get("entry_id"):
+            if entry := hass.config_entries.async_get_entry(entry_id):
+                options = dict(entry.options)
+                changed = options.get("user_id", "") != user_id
+                if user_id:
+                    options["user_id"] = user_id
+                else:
+                    options.pop("user_id", None)
+                if changed:
+                    data["_skip_reload_once"] = True
+                    hass.config_entries.async_update_entry(entry, options=options)
         return web.json_response({"ok": True, "user_id": user_id})
 
 
